@@ -106,7 +106,9 @@ class Rig:
     def set_db(self, **kv):
         s = json.load(open(self.db)) if os.path.exists(self.db) else {}
         s.update(kv)
-        json.dump(s, open(self.db, "w"))
+        with open(self.db + ".set", "w") as f:
+            json.dump(s, f)
+        os.replace(self.db + ".set", self.db)  # the fake systemctl may be reading it
 
     def valve(self):
         return json.load(open(self.db))["units"].get(fd.VALVE_UNIT)
@@ -118,7 +120,14 @@ class Rig:
             return []
 
     def pwm(self):
-        return int(open(os.path.join(self.fan, "pwm1")).read())
+        # The fake pwm1 is a plain file: a read can land between the daemon's truncate and write
+        # (real sysfs attributes are written in one step).
+        for _ in range(50):
+            try:
+                return int(open(os.path.join(self.fan, "pwm1")).read())
+            except ValueError:
+                time.sleep(0.005)
+        raise AssertionError("pwm1 unreadable")
 
     def request(self, on=True, curve="40:30 50:35 60:45 70:60 80:80 90:98", raw=None):
         self.seq += 1
