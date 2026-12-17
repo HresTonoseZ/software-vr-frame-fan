@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
   Installs, updates, rolls back or removes the app on the Steam Frame over SSH
-  (used by Install.bat / Uninstall.bat). The same file in FrameFan, FrameAwake and
-  FrameFX except for the three lines after param().
+  (used by Install.bat / Uninstall.bat). The same file in FrameAwake, FrameFan, FrameFX
+  and FrameHands except for the three lines after param().
 
 .DESCRIPTION
   Install: takes the newest release package (checked against its .sha256), or
@@ -15,7 +15,7 @@
   -Rollback: goes back to the version before the last update.
   -Uninstall: removes the app and everything it created.
   -Probe: read-only diagnostics (when the app has packaging\probe.sh).
-  An app with a part that runs as root (FrameFan's fan service, app/root/install-root.sh)
+  An app with a part that runs as root (FrameFan's fan service, root/install-root.sh)
   installs or removes it with sudo afterwards, in a terminal so sudo can ask the password.
 
 .EXAMPLE
@@ -129,17 +129,20 @@ if ($Probe) {
   exit (Invoke-Remote 'bash -s' $script)
 }
 
-# The part that runs as root, if the app has one: installed or updated with sudo when it is
-# missing or not the one in the installed package (sudo asks the headset password here).
+# The part that runs as root, if the app has one (FrameFan's fan service: root/install-root.sh in the
+# sources Install.bat runs from). It is installed or updated with sudo when it is missing or not the one in the
+# installed package; one more ssh connection, in a terminal so that sudo can ask the headset password.
+# Apps without one make no extra connection.
+$hasRoot = Test-Path (Join-Path $root 'root/install-root.sh')
 function Install-RootPart {
+  if (-not $hasRoot) { return 0 }
   $d = "~/.local/share/$App/app"
-  $need = Invoke-Remote ("[ -f $d/root/install-root.sh ] || exit 0; " +
-                         "$d/$App install-service 2>/dev/null | grep -q 'current.:true' && exit 0; exit 3")
-  if ($need -ne 3) { return 0 }
   Write-Host ""
-  Write-Host "$Name's root part is installed with sudo: enter the headset password (the one set in Developer Mode)."
+  Write-Host "$Name's root part: if it is missing or older, sudo asks the headset password (the one set in Developer Mode)."
   Write-Host "Never set one? On the headset, open Konsole and run passwd, then run this again."
-  $rc = Invoke-Remote "sudo bash $d/root/install-root.sh" -Tty
+  $rc = Invoke-Remote ("[ -f $d/root/install-root.sh ] || exit 0; " +
+                       "if $d/$App install-service 2>/dev/null | grep -q 'current.:true'; then echo The root part is up to date.; exit 0; fi; " +
+                       "sudo bash $d/root/install-root.sh") -Tty
   if ($rc -ne 0) { Write-Host "The root part was not installed; $Name tells you in its window how to do it later." }
   return $rc
 }
@@ -147,12 +150,9 @@ function Install-RootPart {
 if ($Uninstall) {
   Write-Host "Removing $Name from $target ..."
   $rc = Invoke-Remote ($installed + 'bash $f --uninstall')
-  if ($rc -eq 0) {
-    $code = Invoke-Remote "[ -e /etc/$App/uninstall-root.sh ] && exit 3; exit 0"
-    if ($code -eq 3) {
-      Write-Host "Removing $Name's root part (sudo: the headset password; Ctrl+C lets it remove itself within a minute) ..."
-      Invoke-Remote "sudo bash /etc/$App/uninstall-root.sh" -Tty | Out-Null
-    }
+  if ($rc -eq 0 -and $hasRoot) {
+    Write-Host "Removing $Name's root part (sudo: the headset password; Ctrl+C lets it remove itself within a minute) ..."
+    Invoke-Remote "[ -e /etc/$App/uninstall-root.sh ] || exit 0; sudo bash /etc/$App/uninstall-root.sh" -Tty | Out-Null
   }
   exit $rc
 }

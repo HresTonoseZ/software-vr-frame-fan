@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Updates an app from its newest GitHub release. The same file in FrameFan, FrameAwake,
+# Updates an app from its newest GitHub release. The same file in FrameAwake, FrameFan,
 # FrameFX and FrameHands. Prints one JSON object on stdout.
 #
 #   update.sh --repo OWNER/NAME --current VERSION --asset NAME.tar.gz --dir NAME --mode check
-#   update.sh ... --mode install [--stop PROCESS] [--restart EXE]
+#   update.sh ... --mode install [--stop PROCESS] [--restart EXE] [--before-install SCRIPT]
 #
 # `check` compares the newest release (vX.Y.Z) with the running version.
 # `install` downloads the release package and its .sha256, checks the package
@@ -11,14 +11,16 @@
 # to the old one and keeps the old one for a rollback; nothing is rebuilt on the
 # headset. --stop closes the running window first (SIGTERM, so it shuts down
 # cleanly) and --restart opens it again as soon as the install is done. The
-# temporary folder is deleted in every case.
+# temporary folder is deleted in every case. --before-install runs SCRIPT VERSION once the package is downloaded
+# and checked, before anything is stopped (FrameHands: the PC's driver first); it may write the progress file
+# (UPDATE_PROGRESS in its environment), and whatever it returns, the install goes on.
 #
 # While installing, the progress is in $XDG_RUNTIME_DIR/NAME/update.progress,
 # one line the window shows as a progress bar: "downloading PERCENT",
 # "installing", "done" or "failed MESSAGE".
 set -uo pipefail
 
-repo="" current="" asset="" dir="" mode="check" stop="" restart=""
+repo="" current="" asset="" dir="" mode="check" stop="" restart="" before=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) repo="$2"; shift 2 ;;
@@ -28,6 +30,7 @@ while [ $# -gt 0 ]; do
     --mode) mode="$2"; shift 2 ;;
     --stop) stop="$2"; shift 2 ;;
     --restart) restart="$2"; shift 2 ;;
+    --before-install) before="$2"; shift 2 ;;
     *) shift ;;
   esac
 done
@@ -118,6 +121,9 @@ curl -fsSL --max-time 30 "$base/$asset.sha256" -o "$tmp/$asset.sha256" \
 mkdir "$tmp/pkg"
 tar -xzf "$tmp/$asset" -C "$tmp/pkg" || fail "Cannot unpack $asset"
 [ -f "$tmp/pkg/$dir/install.sh" ] || fail "The package has no install.sh"
+if [ -n "$before" ] && [ -f "$before" ]; then
+  UPDATE_PROGRESS="$PROGRESS" bash "$before" "${latest#v}" >"$tmp/before.log" 2>&1 || true
+fi
 progress "installing"
 sleep 0.5  # the window shows it before it closes
 if [ -n "$stop" ]; then

@@ -1,4 +1,4 @@
-# The same file in FrameFan, FrameFan and FrameFX except for the app's names and build packages.
+# The same file in FrameAwake, FrameFan, FrameFX and FrameHands except for the app's names and build packages.
 name: build
 
 on:

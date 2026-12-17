@@ -21,7 +21,7 @@
 # "framefan" for files, folders, commands and services.
 # The read-only system partition is never touched.
 #
-# This file is the same in FrameFan, FrameAwake and FrameFX except for the part marked
+# This file is the same in FrameAwake, FrameFan, FrameFX and FrameHands except for the part marked
 # "FrameFan only" below.
 set -euo pipefail
 
@@ -87,7 +87,7 @@ app_option() { return 1; }  # no options of its own
 
 UNINSTALL_NOTE="SteamOS's own controller runs the fan."
 INSTALL_NOTE=""
-# ----------------------------------------------------- end of FrameFan only --
+# ------------------------------------------------------- end of FrameFan only --
 
 say() { echo "$*"; }
 notify() { command -v notify-send >/dev/null && notify-send -i dialog-information "$NAME" "$1" 2>/dev/null || true; }

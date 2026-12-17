@@ -3,7 +3,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/HresTonoseZ/software-vr-frame-fan/main/packaging/get.sh | bash
 # Downloads the package of the newest GitHub release, checks it against its
 # .sha256 and runs its installer. The temporary folder is deleted afterwards.
-# The same file in FrameFan, FrameAwake and FrameFX except for REPO and NAME.
+# The same file in FrameAwake, FrameFan, FrameFX and FrameHands except for REPO and NAME.
 set -euo pipefail
 REPO="HresTonoseZ/software-vr-frame-fan"
 NAME="framefan"

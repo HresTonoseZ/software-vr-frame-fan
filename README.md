@@ -160,7 +160,7 @@ fan service a minute later by itself (or at once with `sudo bash /etc/framefan/u
 | `src/` | core: config, curves, the request and the service's status (`core.cpp`), autostart, the API (`main.cpp`) |
 | `root/` | the fan service (`framefand.py`), its unit, `install-root.sh`, `uninstall-root.sh` |
 | `panel/` | the window |
-| `tools/` | `make_icon.py`: the icon, in one style with FrameAwake's, FrameFX's and FrameHands' |
+| `tools/` | `make_icon.py`: the icon, in one style with the other Frame apps' |
 | `packaging/` | `get.sh`, `install.sh`, `uninstall.sh`, `update.sh`, `package.sh`, `deploy.ps1`, `build.ps1` |
 | `tests/` | unit tests; `test_framefand.py` runs the fan service against a simulated fan, sensors and systemd |
 | `docs/` | screenshots |
@@ -176,7 +176,18 @@ Local builds:
 - `packaging\deploy.ps1 -FromSource` builds this checkout on the headset, installs it and deletes the sources and
   the build (in `~/.cache`) afterwards, also when the build fails.
 
-The scripts in `packaging/` are the same in FrameFan, FrameAwake and FrameFX apart from the app's names and the part
-of `install.sh` marked as the app's own.
+The scripts in `packaging/` are the same in FrameAwake, FrameFan, FrameFX and FrameHands apart from the app's names and
+the part of `install.sh` marked as the app's own.
 
 `framefan --snapshot out.png [page]` renders the window without a display.
+
+## The Frame apps
+
+| App | What it does |
+|---|---|
+| [FrameAwake](https://github.com/HresTonoseZ/software-vr-frame-awake) | Keeps the headset awake when you take it off |
+| [FrameFan](https://github.com/HresTonoseZ/software-vr-frame-fan) | Runs the fan your way, never below a safety floor |
+| [FrameFX](https://github.com/HresTonoseZ/software-vr-frame-fx) | Sharpness, colour and levels for the whole image |
+| [FrameHands](https://github.com/HresTonoseZ/software-vr-frame-hands) | Hand tracking with the headset's own cameras |
+
+The same window, install, updates and JSON API in all four.

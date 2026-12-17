@@ -9,7 +9,7 @@ import math, struct, sys, zlib
 
 N, SS = 256, 4
 BG, ACC, WHITE = (23, 25, 30), (26, 159, 255), (240, 244, 248)
-STROKE = 6.5  # half the line width, the same in all three
+STROKE = 6.5  # half the line width, the same in all four
 
 
 def seg_d(x, y, ax, ay, bx, by):

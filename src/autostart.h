@@ -1,6 +1,6 @@
 // "Start with the headset": a systemd user service bound to steamvr.service, so
 // it starts and stops together with SteamVR and keeps the saved settings
-// active. The same code in FrameAwake and FrameFX.
+// active. The same code in FrameAwake, FrameFan, FrameFX and FrameHands.
 #pragma once
 
 #include <string>

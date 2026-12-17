@@ -3,7 +3,7 @@
 #   native aarch64:  bash packaging/package.sh
 #   cross from x86:  TOOLCHAIN=cmake/aarch64-linux-gnu.cmake bash packaging/package.sh
 # BUILD_DIR and OUT_DIR move the build and the output (Docker, deploy.ps1 -FromSource).
-# The same file in FrameFan, FrameAwake and FrameFX except for APP.
+# The same file in FrameAwake, FrameFan, FrameFX and FrameHands except for APP.
 set -euo pipefail
 APP=framefan
 
