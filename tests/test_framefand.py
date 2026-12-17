@@ -30,6 +30,8 @@ u = a[-1]
 if a[0] == "is-active":
     st = s["units"].get(u, "inactive") if not s.get("hang") else "unknown"
     print(st); sys.exit(0 if st == "active" else 3)
+if a[0] == "is-system-running":
+    print(s.get("system", "running")); sys.exit(0 if s.get("system", "running") == "running" else 1)
 if a[0] == "show":
     if "LoadState" in a: print("loaded" if u in s["units"] else "not-found")
     else: print(s.get("deps", ""))
@@ -522,6 +524,34 @@ class Daemon(FastTimings):
         r.set_db(fail_start=True)
         r.stop()
         self.assertEqual(r.pwm(), 98)
+
+    def test_speeds_up_smoothly_when_not_hot(self):
+        r = self.r
+        r.start()
+        r.set_temp(60.0)
+        r.take(curve="40:98 95:98")  # full speed wanted, from Valve's 40
+        first = r.pwm()
+        self.assertLess(first, 98)
+        self.assertTrue(r.wait(lambda: (r.request(curve="40:98 95:98"), r.pwm() == 98)[1], 3))
+
+    def test_shutdown_leaves_valves_stop_speed_not_full(self):
+        r = self.r
+        r.start()
+        r.set_temp(60.0)
+        r.take()
+        r.set_db(system="stopping", fail_start=True)  # SteamOS refuses to start units while shutting down
+        r.stop()
+        self.assertEqual(r.pwm(), fd.VALVE_STOP_PWM)
+        self.assertNotIn("start " + fd.VALVE_UNIT, r.calls()[-3:])
+
+    def test_shutdown_while_hot_keeps_the_floor(self):
+        r = self.r
+        r.start()
+        r.set_temp(84.0)
+        r.take()
+        r.set_db(system="stopping", fail_start=True)
+        r.stop()
+        self.assertEqual(r.pwm(), fd.target_pwm(fd.FLOOR, 84.0))
 
     def test_stop_hands_back(self):
         r = self.r

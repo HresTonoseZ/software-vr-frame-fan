@@ -103,8 +103,8 @@ device `slg4ax46073v`, from the CPU and GPU temperatures. FrameFan never changes
    are found and read sanely, and no other service depends on SteamOS's fan service. The service then stops SteamOS's fan service, checks that it stopped, and starts no slower than SteamOS
    was running the fan.
 4. **While FrameFan runs the fan**, every quarter of a second the service reads the temperatures (the hottest
-   counts), takes your curve, raises it to the safety floor, and writes the speed (up at once, down by one step per
-   half second), reading it back each time. The safety floor is part of the root-owned service, not of the request,
+   counts), takes your curve, raises it to the safety floor, and writes the speed (up smoothly, PWM 30 to 98 in about
+   6 seconds, and at once from 78 °C; down by one step per half second), reading it back each time. The safety floor is part of the root-owned service, not of the request,
    so no request can lower it. Only `pwm1` is written: `pwm1_enable`, thermal trip points and the kernel's thermal
    limits are never touched, and the speed stays between PWM 30 (SteamOS's own minimum: the fan never stops) and 98.
 5. **Giving the fan back** starts SteamOS's fan service and checks that it runs. It happens when the switch goes
@@ -119,7 +119,8 @@ device `slg4ax46073v`, from the CPU and GPU temperatures. FrameFan never changes
    makes sure SteamOS's fan service runs.
 7. **Fallback**: if SteamOS's fan service does not start again, the service keeps the fan on the safety floor itself
    (full speed if no temperature can be read) and tries to start it again every 10 seconds. If the service has to
-   stop while SteamOS's does not run, it leaves the fan at full speed.
+   stop while SteamOS's does not run, it leaves the fan at full speed. When the headset shuts down, it leaves the
+   fan as SteamOS's own controller does when it stops (PWM 55, more if still hot).
 
 The safety floor (PWM, 98 = full speed):
 

@@ -37,7 +37,7 @@ import subprocess
 import sys
 import time
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 PROTOCOL = 1
 
 FAN_HWMON = "slg4ax46073v"
@@ -52,7 +52,10 @@ MIN_SENSORS = 4          # fewer CPU/GPU sensors than this: FrameFan does not ta
 SENSOR_FAILS = 3         # consecutive bad reads of one sensor: hand back
 TEMP_SANE = (-20.0, 150.0)
 HEARTBEAT_S = 4.0        # the window's request must change at least this often
-DECREASE_EVERY_S = 0.5   # the fan slows down by 1 PWM per this; it speeds up at once
+DECREASE_EVERY_S = 0.5   # the fan slows down by 1 PWM per this
+RAMP_UP_STEP = 3         # ... and speeds up by at most this per tick (PWM 30 to 98 in about 6 s), so it sounds smooth
+RAMP_FREE_C = 78.0       # from this temperature on it speeds up at once (the floor is at about 80 % here)
+VALVE_STOP_PWM = 55      # what SteamOS's own controller sets when it stops (its highest speed)
 REASSERT_S = 1.0         # pwm1 is written (and read back) again this often even if unchanged
 READBACK_TOLERANCE = 2
 READBACK_FAILS = 3
@@ -481,8 +484,11 @@ class Daemon:
         self.stall_since = None
         self.valve_checked = time.monotonic()
         try:
-            # Start no slower than Valve was running it, then follow the curve down gently.
-            self.set_pwm(max(target_pwm(curve, self.temp, self.charging), min(PWM_MAX, max(PWM_MIN, p0))), now)
+            # Start where Valve was running it, then move to the curve smoothly (at once when hot).
+            start = min(PWM_MAX, max(PWM_MIN, p0))
+            if self.temp >= RAMP_FREE_C:
+                start = max(start, target_pwm(curve, self.temp, self.charging))
+            self.set_pwm(start, now)
         except (OSError, ValueError, RuntimeError) as e:
             return self.hand_back("the fan's speed cannot be set (%s)" % e, error=True, full=True)
         self.last_decrease = now
@@ -582,7 +588,7 @@ class Daemon:
             t = target_pwm(self.curve, self.temp, self.charging)
             v = self.out if self.out is not None else t
             if t >= v:
-                v = t
+                v = t if (self.temp >= RAMP_FREE_C or t - v <= RAMP_UP_STEP) else v + RAMP_UP_STEP
                 self.last_decrease = now
             elif now - self.last_decrease >= DECREASE_EVERY_S:
                 v -= 1
@@ -736,8 +742,24 @@ class Daemon:
                 log("status: %s" % e)
             self.sd.notify("WATCHDOG=1")
             time.sleep(self.args.tick)
-        self.hand_back("FrameFan's fan service stopped")
-        if self.state != "steam":
+        stopping = self.state != "steam" and self.sd.run("is-system-running")[1].strip() == "stopping"
+        if stopping:
+            # The headset is shutting down: SteamOS's service cannot be started now and is not needed.
+            # Leave the fan as SteamOS's controller itself does when it stops (faster only if still hot).
+            try:
+                t, _, _ = self.hw.read_temps()
+            except RuntimeError:
+                t = None
+            v = PWM_MAX if t is None else max(VALVE_STOP_PWM, target_pwm(FLOOR, t, self.charging))
+            try:
+                if self.hw.fan_ok():
+                    self.hw.write_pwm(v)
+                    log("shutting down: leaving the fan at PWM %d, as SteamOS's controller does" % v)
+            except (OSError, ValueError) as e:
+                log("shutdown write failed: %s" % e)
+        else:
+            self.hand_back("FrameFan's fan service stopped")
+        if self.state != "steam" and not stopping:
             # SteamOS's service did not start: nobody will set the fan after this process; full speed.
             try:
                 if self.hw.fan_ok():

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(framefan VERSION 1.0.0 LANGUAGES C CXX)
+project(framefan VERSION 1.0.1 LANGUAGES C CXX)
 
 option(FRAMEFAN_BUILD_PANEL "Build the window" ON)
 option(FRAMEFAN_BUILD_TESTS "Build unit tests for the core" ON)
