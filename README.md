@@ -30,11 +30,8 @@ Balanced, Cool, Cold, Full speed, or your own.
 Setting the fan's speed needs root, so FrameFan has a small **fan service** that is installed once with the headset
 password (the one set in Developer Mode). Everything else runs as your user, like FrameAwake and FrameFX.
 
-> **Not yet tested on a headset.** FrameFan is built on what is known about the Steam Frame's fan (hwmon
-> `slg4ax46073v`, SteamOS's `deckard-fan-control.service`) and is tested against a simulated fan, sensors and
-> systemd. Until it has run on a real headset there is no release, so the one-line install below has nothing to
-> install yet; to help test it, run `Install.bat -FromSource` from a PC and watch the temperature in the window.
-> Turning fan control off (or closing the window) always gives the fan back to SteamVR.
+Tested on a Steam Frame: taking the fan, the curves, the switch and closing the window (the fan goes back to
+SteamVR at once).
 
 Developer: **HresTonoseZ**
 
