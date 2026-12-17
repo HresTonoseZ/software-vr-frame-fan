@@ -1,0 +1,76 @@
+# The same file in FrameFan, FrameFan and FrameFX except for the app's names and build packages.
+name: build
+
+on:
+  push:
+    branches-ignore: [builds]
+    tags: ['v*']  # a version tag (v1.2.3) becomes a GitHub release
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write  # to publish the package to the `builds` branch
+
+jobs:
+  aarch64:
+    # Cross-compiles on a standard x86 runner; tests run under qemu-user.
+    runs-on: ubuntu-latest
+    container: debian:bookworm  # glibc 2.36 for compatibility with SteamOS
+    steps:
+      - name: Install toolchain
+        run: |
+          dpkg --add-architecture arm64
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build git ca-certificates xz-utils \
+            crossbuild-essential-arm64 qemu-user-static python3 \
+            libegl-dev:arm64 libgles-dev:arm64 libx11-dev:arm64
+      - uses: actions/checkout@v4
+      - name: Check the tag matches the version in the source
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          v="$(sed -n 's/^project(framefan VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME does not match version $v"; exit 1; }
+      - name: Build, test, package
+        run: TOOLCHAIN=cmake/aarch64-linux-gnu.cmake bash packaging/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: framefan-aarch64
+          path: |
+            dist/framefan-aarch64.tar.gz
+            dist/framefan-aarch64.tar.gz.sha256
+          if-no-files-found: error
+      # The latest package of main also goes to the `builds` branch (one commit,
+      # replaced each time) so it can be fetched with plain git.
+      - name: Publish to the builds branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir /tmp/pub && cd /tmp/pub
+          cp "$GITHUB_WORKSPACE"/dist/framefan-aarch64.tar.gz* .
+          echo "${GITHUB_SHA}" > COMMIT
+          git init -q -b builds
+          git config user.name "framefan-ci"
+          git config user.email "framefan-ci@users.noreply.github.com"
+          git add framefan-aarch64.tar.gz framefan-aarch64.tar.gz.sha256 COMMIT
+          git commit -q -m "framefan-aarch64 for ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" builds
+      # A version tag publishes a release; installers and in-app updates use the latest one.
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: FrameFan ${{ github.ref_name }}
+          # The .sha256 is checked by get.sh, Install.bat and in-app updates.
+          files: |
+            dist/framefan-aarch64.tar.gz
+            dist/framefan-aarch64.tar.gz.sha256
+          generate_release_notes: true
+          body: |
+            **Install on the headset** (Desktop Mode, Konsole):
+            ```bash
+            curl -fsSL https://raw.githubusercontent.com/HresTonoseZ/software-vr-frame-fan/main/packaging/get.sh | bash
+            ```
+            **From a PC:** run `Install.bat` from the source code. Already installed: About → Check for updates.

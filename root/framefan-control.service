@@ -1,0 +1,31 @@
+# FrameFan's fan service (installed by install-root.sh as /etc/systemd/system/framefan-control.service).
+# It drives the fan only while the FrameFan window asks for it; otherwise SteamOS's own controller,
+# deckard-fan-control.service, has the fan as always. Whenever this service stops, fails or hangs,
+# ExecStopPost starts SteamOS's controller again.
+[Unit]
+Description=FrameFan fan control (SteamOS's controller has the fan unless the FrameFan window asks)
+After=deckard-fan-control.service
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/bin/python3 -I /etc/framefan/framefand.py
+ExecStopPost=-/usr/bin/systemctl start --no-block deckard-fan-control.service
+Restart=always
+RestartSec=2
+# A hang: systemd kills it, and ExecStopPost hands the fan back.
+WatchdogSec=30
+TimeoutStopSec=15
+RuntimeDirectory=framefan
+RuntimeDirectoryMode=0755
+# It reads the hardware and one request file, writes pwm1 and /run/framefan; nothing else.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=read-only
+ProtectSystem=full
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target
